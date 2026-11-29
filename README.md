@@ -1,7 +1,7 @@
 # jprm-BBDD
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-1.0.1--alpha-6366f1?style=for-the-badge" alt="Versión 1.0.1-alpha" />
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-1.0.2--alpha-6366f1?style=for-the-badge" alt="Versión 1.0.2-alpha" />
   <img src="https://img.shields.io/badge/Plataforma-Windows%20x64%20%7C%20Linux%20x64-10b981?style=for-the-badge" alt="Plataforma x64" />
   <img src="https://img.shields.io/badge/Estado-Experimental-8b5cf6?style=for-the-badge" alt="Experimental" />
 </p>
@@ -197,9 +197,27 @@ La documentación técnica detallada está organizada en la carpeta [`docs/`](do
 
 ---
 
+## 🚀 Novedades de la Versión `v1.0.2-alpha`
+
+- **Paginación Server-Side y Escalabilidad para Millones de Documentos**:
+  - Incorporación de parámetros `skip` y `limit` en `GET /collections/:name/scan` y `POST /collections/:name/find`.
+  - Deserialización perezosa (*Lazy Deserialization* en `redb` B-Tree): Salta registros en disco sin cargarlos a memoria heap, permitiendo que colecciones de millones de documentos se paginen en milisegundos con tráfico constante (~50 KB) y cero Out Of Memory (OOM).
+- **Organización Jerárquica en Carpetas / Namespaces (Estilo MongoDB)**:
+  - Soporte de nombres con punto o barra (`analytics.ventas_diarias`, `usuarios.perfiles`).
+  - El endpoint `GET /collections` desglosa automáticamente `folder`, `short_name`, `name` y `total_documents` para poblar árboles de carpetas visuales en clientes de escritorio.
+- **Soporte Nativo de Autoincrement y UUIDs en Tablas Tabulares**:
+  - Asignación atómica de identificadores numéricos correlativos (`MAX(id) + 1`) al omitir la columna en `INSERT INTO` o usar `DEFAULT`.
+  - Función SQL nativa `uuid()` para generación criptográfica de identificadores universales únicos RFC 4122.
+- **Gestión Multibase de Datos**:
+  - Soporte SQL y REST para `CREATE DATABASE <nombre>`, `USE <nombre>` y `SHOW DATABASES;`.
+- **Mantenimiento Continuo en Caliente (Auto-Compaction & Vacuum)**:
+  - Worker automático en segundo plano para recuperar espacio libre en el B-Tree sin bloqueos ni pausas de servicio.
+
+---
+
 ## ⚖️ Términos de Uso
 
-### Versión Alpha (`v1.0.1-alpha`)
+### Versión Alpha (`v1.0.2-alpha`)
 Esta versión está pensada para pruebas de arquitectura, desarrollo y benchmarking en mis tiempos libres. Aunque el motor guarda los datos de forma transaccional y consistente en disco, en cualquier entorno mantén siempre tus políticas de respaldo activas.
 
 ### Descargo Legal y Licencia
