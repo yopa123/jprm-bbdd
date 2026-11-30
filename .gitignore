@@ -7,6 +7,9 @@ release/
 hybriddb_data/
 *.redb
 
+# Local docker workspace
+docker/
+
 # IDE & OS
 .vscode/
 .idea/

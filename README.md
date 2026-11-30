@@ -2,7 +2,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Versi%C3%B3n-1.0.2--alpha-6366f1?style=for-the-badge" alt="Versión 1.0.2-alpha" />
-  <img src="https://img.shields.io/badge/Plataforma-Windows%20x64%20%7C%20Linux%20x64-10b981?style=for-the-badge" alt="Plataforma x64" />
+  <img src="https://img.shields.io/badge/Plataforma-Windows%20%7C%20Linux%20%7C%20Docker-10b981?style=for-the-badge" alt="Plataformas" />
+  <a href="https://hub.docker.com/r/yopa123/jprm-bbdd"><img src="https://img.shields.io/badge/Docker%20Hub-yopa123%2Fjprm--bbdd-2496ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Hub" /></a>
   <img src="https://img.shields.io/badge/Estado-Experimental-8b5cf6?style=for-the-badge" alt="Experimental" />
 </p>
 
@@ -38,12 +39,12 @@ En lugar de montar tres sistemas separados (por ejemplo ClickHouse para análisi
 
 ### ¿Cómo interactúan los tres vértices?
 
-1. **Tablas y Analítica (Parquet + Apache Arrow):**
-   - Ejecuta agrupaciones, métricas numéricas y filtros masivos con vectorización SIMD multihilo en nanosegundos (`SELECT`, `GROUP BY`, `JOIN`).
-2. **Redes y Conexiones (B-Tree en `redb`):**
+1. **Tablas y Analítica Columnar:**
+   - Ejecuta agrupaciones, métricas numéricas y filtros masivos de alta velocidad con procesamiento multihilo (`SELECT`, `GROUP BY`, `JOIN`).
+2. **Redes y Conexiones:**
    - Resuelve relaciones complejas, jerarquías y caminos de red (`GRAPH_PATH`) en microsegundos sin hacer costosos joins relacionales de múltiples tablas.
-3. **Documentos JSON (MessagePack en `redb`):**
-   - Guarda entidades dinámicas con campos arbitrarios, indexa propiedades JSON en $O(\log N)$ y permite consultar colecciones en SQL (`COLLECTION()`, `json_extract()`).
+3. **Documentos JSON:**
+   - Guarda entidades dinámicas con campos arbitrarios, indexa propiedades JSON al vuelo y permite consultar colecciones directamente en SQL (`COLLECTION()`, `json_extract()`).
 
 #### El "Triangle Join" (Cruce Híbrido en una sola consulta)
 El planificador del motor permite cruzar los 3 mundos en una sola sentencia SQL estándar:
@@ -82,10 +83,11 @@ WHERE t.monto > 500;
 
 ## 🖥️ Plataformas Soportadas
 
-Distribuimos binarios precompilados de 64 bits listos para usar sin depender de librerías externas del sistema:
+Distribuimos la imagen oficial en Docker Hub y binarios nativos precompilados de 64 bits listos para usar:
 
-| Sistema Operativo | Arquitectura | Archivo Binario | Requisitos |
+| Plataforma / Entorno | Arquitectura | Distribución / Imagen | Requisitos |
 | :--- | :--- | :--- | :--- |
+| **Docker** | x86_64 / Linux container | [`yopa123/jprm-bbdd:latest`](https://hub.docker.com/r/yopa123/jprm-bbdd) | Docker Engine 20.10+ o Docker Desktop |
 | **Windows** | x86_64 / x64 | `jprm-bbdd-server.exe` / `jprm-bbdd-cli.exe` | Windows 10, 11 o Windows Server 2016+ |
 | **Linux** | x86_64 | `jprm-bbdd-server` / `jprm-bbdd-cli` | Distribuciones con glibc 2.31+ (Ubuntu 20.04+, Debian 11+, Rocky/RHEL 8+) |
 
@@ -94,6 +96,43 @@ Distribuimos binarios precompilados de 64 bits listos para usar sin depender de 
 ## 🏁 Inicio Rápido
 
 ### 1. Iniciar el Servidor
+
+#### Opción A: Con Docker (Recomendado)
+
+Puedes arrancar el motor en segundos sin instalar librerías adicionales:
+
+```bash
+docker run -d \
+  --name jprm-bbdd \
+  -p 8123:8123 \
+  -v $(pwd)/jprm_bbdd_data:/data \
+  -e JPRM_ADMIN_USER=admin-db \
+  -e JPRM_ADMIN_PASSWORD=123456789 \
+  yopa123/jprm-bbdd:latest
+```
+
+O si prefieres utilizar `docker-compose.yml`:
+```yaml
+services:
+  jprm-bbdd:
+    image: yopa123/jprm-bbdd:latest
+    container_name: jprm-bbdd-server
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+    environment:
+      - JPRM_ADMIN_USER=admin-db
+      - JPRM_ADMIN_PASSWORD=123456789
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+```
+
+#### Opción B: Binarios Nativos
 
 Arráncalo indicando el puerto y la carpeta donde guardará los datos:
 
@@ -108,20 +147,25 @@ chmod +x ./jprm-bbdd-server
 ./jprm-bbdd-server --port 8123 --data-dir ./jprm_bbdd_data
 ```
 
-Para verificar que esté arriba:
+Para verificar que esté arriba y saludable:
 ```bash
 curl http://localhost:8123/ping
-# Retorna: ok
+# Retorna: Ok
 ```
 
 ---
 
 ### 2. Usar la Terminal Interactiva (`jprm-bbdd-cli`)
 
-Puedes conectarte con el CLI oficial interactivo:
+Puedes conectarte con el CLI oficial interactivo pasando tus credenciales:
 
 ```powershell
-.\jprm-bbdd-cli.exe --url http://localhost:8123
+.\jprm-bbdd-cli.exe --url http://localhost:8123 -u admin-db -p 123456789
+```
+
+O si estás ejecutando en Docker, ingresa directamente a la terminal del contenedor:
+```bash
+docker exec -it jprm-bbdd jprm-bbdd-cli --url http://localhost:8123 -u admin-db -p 123456789
 ```
 
 Dentro de la terminal puedes ejecutar consultas SQL, sintaxis estilo Mongo y metacomandos:
@@ -143,18 +187,22 @@ db.clientes.find({ "rol": "arquitecto" })
 
 ### 3. Probar Consultas SQL Vía HTTP
 
-Puedes enviarle consultas directamente por HTTP POST con `curl` o PowerShell:
+El motor incluye seguridad y autenticación estricta. Puedes enviarle consultas directamente por HTTP POST con `curl` o cualquier cliente HTTP usando autenticación básica (`-u user:pass`):
 
 ```bash
 # Crear una tabla
-curl -s -X POST http://localhost:8123/ -d "CREATE TABLE sensores (id INT, ubicacion VARCHAR, temperatura DOUBLE, lat DOUBLE, lon DOUBLE)"
+curl -s -u admin-db:123456789 -X POST http://localhost:8123/ \
+  -d "CREATE TABLE sensores (id INT, ubicacion VARCHAR, temperatura DOUBLE, lat DOUBLE, lon DOUBLE)"
 
 # Insertar datos
-curl -s -X POST http://localhost:8123/ -d "INSERT INTO sensores VALUES (1, 'Sucursal Costanera', 21.4, -33.4172, -70.6067)"
-curl -s -X POST http://localhost:8123/ -d "INSERT INTO sensores VALUES (2, 'Sucursal Parque Arauco', 19.8, -33.4022, -70.5786)"
+curl -s -u admin-db:123456789 -X POST http://localhost:8123/ \
+  -d "INSERT INTO sensores VALUES (1, 'Sucursal Costanera', 21.4, -33.4172, -70.6067)"
+curl -s -u admin-db:123456789 -X POST http://localhost:8123/ \
+  -d "INSERT INTO sensores VALUES (2, 'Sucursal Parque Arauco', 19.8, -33.4022, -70.5786)"
 
 # Consultar
-curl -s -X POST http://localhost:8123/ -d "SELECT * FROM sensores WHERE temperatura > 20.0"
+curl -s -u admin-db:123456789 -X POST http://localhost:8123/ \
+  -d "SELECT * FROM sensores WHERE temperatura > 20.0"
 ```
 
 ---
@@ -201,7 +249,7 @@ La documentación técnica detallada está organizada en la carpeta [`docs/`](do
 
 - **Paginación Server-Side y Escalabilidad para Millones de Documentos**:
   - Incorporación de parámetros `skip` y `limit` en `GET /collections/:name/scan` y `POST /collections/:name/find`.
-  - Deserialización perezosa (*Lazy Deserialization* en `redb` B-Tree): Salta registros en disco sin cargarlos a memoria heap, permitiendo que colecciones de millones de documentos se paginen en milisegundos con tráfico constante (~50 KB) y cero Out Of Memory (OOM).
+  - Deserialización perezosa (*Lazy Deserialization* en disco): Salta registros en disco sin cargarlos a memoria heap, permitiendo que colecciones de millones de documentos se paginen en milisegundos con tráfico constante (~50 KB) y cero Out Of Memory (OOM).
 - **Organización Jerárquica en Carpetas / Namespaces (Estilo MongoDB)**:
   - Soporte de nombres con punto o barra (`analytics.ventas_diarias`, `usuarios.perfiles`).
   - El endpoint `GET /collections` desglosa automáticamente `folder`, `short_name`, `name` y `total_documents` para poblar árboles de carpetas visuales en clientes de escritorio.
@@ -211,7 +259,7 @@ La documentación técnica detallada está organizada en la carpeta [`docs/`](do
 - **Gestión Multibase de Datos**:
   - Soporte SQL y REST para `CREATE DATABASE <nombre>`, `USE <nombre>` y `SHOW DATABASES;`.
 - **Mantenimiento Continuo en Caliente (Auto-Compaction & Vacuum)**:
-  - Worker automático en segundo plano para recuperar espacio libre en el B-Tree sin bloqueos ni pausas de servicio.
+  - Worker automático en segundo plano para recuperar espacio libre en disco sin bloqueos ni pausas de servicio.
 
 ---
 
