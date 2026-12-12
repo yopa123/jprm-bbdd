@@ -40,7 +40,16 @@ query_timeout_seconds = 60
 
 # Max memory buffer per query in Megabytes
 max_memory_mb = 4096
+
+[wal]
+# Write durability mode:
+# - "strict_fsync"    : Maximum durability (syncs every write to disk, recommended for financial workloads)
+# - "group_commit:5"  : Groups disk syncs every N milliseconds (high-throughput OLTP)
+# - "async"           : OS-buffered writes (ephemeral / benchmark workloads)
+sync_mode = "strict_fsync"
 ```
+
+> You can also override the durability mode via environment variable: `JPRM_WAL_SYNC_MODE=strict_fsync` (or `group_commit:5`, `async`).
 
 ---
 

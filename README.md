@@ -1,7 +1,7 @@
 # jprm-BBDD
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-1.0.2--alpha-6366f1?style=for-the-badge" alt="Versión 1.0.2-alpha" />
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-2.0.0--alpha-6366f1?style=for-the-badge" alt="Versión 2.0.0-alpha" />
   <img src="https://img.shields.io/badge/Plataforma-Windows%20%7C%20Linux%20%7C%20Docker-10b981?style=for-the-badge" alt="Plataformas" />
   <a href="https://hub.docker.com/r/yopa123/jprm-bbdd"><img src="https://img.shields.io/badge/Docker%20Hub-yopa123%2Fjprm--bbdd-2496ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Hub" /></a>
   <img src="https://img.shields.io/badge/Estado-Experimental-8b5cf6?style=for-the-badge" alt="Experimental" />
@@ -242,30 +242,43 @@ La documentación técnica detallada está organizada en la carpeta [`docs/`](do
 11. **[SDK Oficial de Python y Conectores](docs/11_integrations_and_sdk.md):** Ejemplos prácticos para Python, Node.js, PHP y curl.
 12. **[Dataset de Prueba Retail (1M+ Registros)](docs/12_retail_sample_dataset.md):** Guía del paquete de prueba con 1.000.000 de órdenes y grafo cargado.
 13. **[Motor de Documentos (Tipo MongoDB)](docs/13_document_store.md):** Persistencia JSON schemaless, endpoints REST `/collections` y consultas híbridas del triángulo.
+14. **[Transacciones ACID y Control de Concurrencia](docs/14_transactions_acid.md):** Transacciones multi-sentencia, bloqueos de fila (`FOR UPDATE`), `POST /transaction` y aislamiento de lectura/escritura.
+15. **[Alta Disponibilidad, Gobernanza Multi-Tenant y PITR](docs/15_high_availability_replication.md):** Row-Level Security (RLS), límites de memoria y tiempo, Slow Query Log y replicación primaria a réplicas.
 
 ---
 
-## 🚀 Novedades de la Versión `v1.0.2-alpha`
+## 🚀 Novedades de la Versión `v2.0.0-alpha`
 
-- **Paginación Server-Side y Escalabilidad para Millones de Documentos**:
-  - Incorporación de parámetros `skip` y `limit` en `GET /collections/:name/scan` y `POST /collections/:name/find`.
-  - Deserialización perezosa (*Lazy Deserialization* en disco): Salta registros en disco sin cargarlos a memoria heap, permitiendo que colecciones de millones de documentos se paginen en milisegundos con tráfico constante (~50 KB) y cero Out Of Memory (OOM).
-- **Organización Jerárquica en Carpetas / Namespaces (Estilo MongoDB)**:
-  - Soporte de nombres con punto o barra (`analytics.ventas_diarias`, `usuarios.perfiles`).
-  - El endpoint `GET /collections` desglosa automáticamente `folder`, `short_name`, `name` y `total_documents` para poblar árboles de carpetas visuales en clientes de escritorio.
-- **Soporte Nativo de Autoincrement y UUIDs en Tablas Tabulares**:
-  - Asignación atómica de identificadores numéricos correlativos (`MAX(id) + 1`) al omitir la columna en `INSERT INTO` o usar `DEFAULT`.
-  - Función SQL nativa `uuid()` para generación criptográfica de identificadores universales únicos RFC 4122.
-- **Gestión Multibase de Datos**:
-  - Soporte SQL y REST para `CREATE DATABASE <nombre>`, `USE <nombre>` y `SHOW DATABASES;`.
-- **Mantenimiento Continuo en Caliente (Auto-Compaction & Vacuum)**:
-  - Worker automático en segundo plano para recuperar espacio libre en disco sin bloqueos ni pausas de servicio.
+### Motor Transaccional y Analítico Unificado
+- **Operaciones transaccionales en tiempo real:** Soporte completo de `INSERT` multi-fila, `UPDATE` con expresiones aritméticas, `DELETE` y `UPSERT` (`ON CONFLICT DO UPDATE` / `ON CONFLICT DO NOTHING`).
+- **Consistencia inmediata en lectura:** Las modificaciones recientes son visibles de forma instantánea en consultas SQL y en cruces híbridos entre tablas, grafos y colecciones de documentos.
+- **Compactación automática y manual:** Transferencia periódica en segundo plano hacia almacenamiento analítico optimizado, además del comando manual `FLUSH TABLE`.
+
+### Transacciones ACID y Control de Concurrencia
+- **Transacciones multi-sentencia y multi-modelo:** Soporte de `BEGIN`, `COMMIT`, `ROLLBACK` y endpoint atómico `POST /transaction` con confirmación o reversión total entre tablas, grafos y documentos.
+- **Aislamiento de lectura y escritura:** Las consultas analíticas extensas operan sin bloquear escrituras concurrentes ni exponer datos sin confirmar.
+- **Bloqueos a nivel de fila:** Soporte de `SELECT ... FOR UPDATE` y `SELECT ... FOR UPDATE NOWAIT` para prevenir condiciones de carrera y dobles gastos en operaciones críticas, con liberación automática ante inactividad o conflictos.
+
+### Precisión Financiera e Integridad de Datos
+- **Aritmética financiera exacta:** Tipo de dato `DECIMAL(p, s)` de punto fijo con preservación exacta en almacenamiento, cálculos y respuestas JSON, incluyendo control de desbordamiento.
+- **Restricciones a nivel de motor:** Validación atómica de `PRIMARY KEY`, `UNIQUE` (simple y compuesto), `NOT NULL`, reglas de dominio `CHECK` y claves foráneas `FOREIGN KEY` con acciones `ON DELETE RESTRICT`, `CASCADE` y `SET NULL`.
+- **Índices secundarios:** Creación y eliminación de índices simples y compuestos (`CREATE [UNIQUE] INDEX`, `DROP INDEX`) con indexación automática de registros existentes para búsquedas puntuales de baja latencia.
+
+### Seguridad, Rendimiento y Durabilidad
+- **Consultas parametrizadas:** Soporte de parámetros posicionales (`$1, $2, ...`) en `POST /query` para operaciones de lectura y escritura, previniendo inyección SQL.
+- **Caché de planes de consulta:** Reutilización automática de planes en consultas repetitivas con invalidación inmediata ante cambios de esquema.
+- **Durabilidad configurable:** Modos de sincronización en disco (`strict_fsync`, `group_commit` y `async`) con verificación automática de integridad en el arranque.
+
+### Gobernanza Multi-Tenant y Alta Disponibilidad
+- **Aislamiento por cliente (Row-Level Security):** Políticas de acceso por tabla (`CREATE POLICY`, `DROP POLICY`) aplicadas automáticamente mediante la cabecera `X-Tenant-Id`.
+- **Control de recursos y observabilidad:** Límites configurables de memoria y tiempo máximo de ejecución por consulta, junto con registro de consultas lentas accesible en `GET /admin/slow-queries`.
+- **Replicación y recuperación:** Modo de réplica de lectura (`--role replica --primary-url`) con sincronización continua desde el nodo primario y capacidad de recuperación a un instante exacto en el tiempo.
 
 ---
 
 ## ⚖️ Términos de Uso
 
-### Versión Alpha (`v1.0.2-alpha`)
+### Versión Alpha (`v2.0.0-alpha`)
 Esta versión está pensada para pruebas de arquitectura, desarrollo y benchmarking en mis tiempos libres. Aunque el motor guarda los datos de forma transaccional y consistente en disco, en cualquier entorno mantén siempre tus políticas de respaldo activas.
 
 ### Descargo Legal y Licencia
